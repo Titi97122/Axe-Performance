@@ -1,0 +1,41 @@
+name: Comparaison - mise a jour quotidienne
+
+on:
+  schedule:
+    - cron: "40 17 * * *"   # chaque soir, apres les clotures
+    - cron: "10 6 * * *"    # second passage le matin
+  workflow_dispatch:
+  push:
+    paths:
+      - "bench/**"
+      - ".github/workflows/bench.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bench
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Mettre a jour bench.json
+        run: python bench/update.py
+      - name: Enregistrer si les chiffres ont change
+        run: |
+          if git diff --quiet -- bench.json; then
+            echo "Pas de changement."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add bench.json
+            git commit -m "Comparaison : mise a jour des cours"
+            git push
+          fi
